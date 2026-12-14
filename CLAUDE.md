@@ -130,6 +130,10 @@ otra vez en la consola; sin eso Firestore la rechaza.
   (captura) y los editores de rutinas GAV (libres y obligatorios) y GAF muestran arriba Grupo, Nivel y Atleta (`js/selector-atletas.js`,
   `SELATL`, el mismo de la App GAV de AKC); abajo solo se pintan los del grupo o nivel elegido (sin filtro, ninguno) y el filtro se
   recuerda en el equipo. Elegir en «Atleta» abre al atleta (en el editor, en modo eliminar, pide confirmar). Tutor y atleta ven todo como antes.
+- **Bloqueo por pago pendiente** (`js/bloqueo.js`, Manu, 2-dic-2026; `BLOQUEADA = false` lo quita): nadie entra y todas las páginas
+  regresan al aviso «Acceso suspendido». **Excepción SUPER** (Manu, 14-dic-2026: «bloqueado, pero yo sí entro»): enlace discreto «Entrar
+  como desarrollador» en el aviso; tras entrar se comprueba en Firestore que la cuenta sea SUPER (marca `pg_dev` en el aparato, que se
+  vuelve a comprobar en cada página); cualquier otra cuenta se cierra y vuelve el aviso. Al cambiar `bloqueo.js`, subir `?v=` en todas las páginas.
 - Textos de usuarios siempre escapados (`UI.esc`) o con `textContent`.
 - Probar en ancho de celular (~390 px) y en impresión. Distinguir lo hecho, lo probado y lo verificado.
 - No exponer contraseñas ni tokens.
