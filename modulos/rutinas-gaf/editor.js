@@ -1033,10 +1033,10 @@ function renderAthlete(){
       else if(ui.ap!=='SALTO'&&(ui.ap==='VIGA'||usag)){h+=`<div class="link"><button class="${r.c?'on':''}" data-act="link" data-i="${i}">${r.c?'Conectados':'Conectar'}${r.c&&r.ind?' · indirecta':''}</button>${indB}</div>`;}
       else h+='<div class="gap"></div>';}
   });
-  h+=`</div><div class="add"><input id="q" placeholder="${ui.ap==='SALTO'?'Escribe el salto: nombre o número (ej. Yurchenko, 4.35)':'Escribe un elemento: nombre, apodo o número (ej. flic flac, Tkatchev, 3.407)'}" value="${esc(ui.q)}" autocomplete="off"><div id="sug"></div></div>`;
+  h+=`</div><div class="add"><div class="add-t">＋ Agregar elemento</div>${pgTabs()}${PG.modo==='g'&&!(ui.replace>=0)?pgHTML(a):`<input id="q" aria-label="Buscar elemento" placeholder="${ui.ap==='SALTO'?'Escribe el salto: nombre o número (ej. Yurchenko, 4.35)':'Escribe un elemento: nombre, apodo o número (ej. flic flac, Tkatchev, 3.407)'}" value="${esc(ui.q)}" autocomplete="off"><div id="sug"></div>`}</div>`;
   h+=`<div class="actions"><button class="btn ghost" data-act="print">Imprimir / PDF</button><button class="btn ghost" data-act="delA">${ui.delA===ui.atleta?'Toca otra vez para borrar a '+esc(ui.atleta):'Borrar atleta'}</button></div>`;
   root.innerHTML=h;
-  const q=document.getElementById('q');if(ui.q){q.focus();q.setSelectionRange(q.value.length,q.value.length);renderSug(ui.q);}
+  const q=document.getElementById('q');if(q&&ui.q){q.focus();q.setSelectionRange(q.value.length,q.value.length);renderSug(ui.q);}
 }
 // Otras penalizaciones neutrales del jurado D (FIG): un solo número por aparato, se suma al detalle.
 function ndxInput(a,ej){const v=(a.p&&a.p.ndx&&a.p.ndx[ui.ap])||'';
@@ -1144,6 +1144,43 @@ function exportExcel(){
   XLSX.writeFile(wb,'Rutinas GAF.xlsx');
 }
 
+/* ---------- Agregar elemento por grupo del Código (18-dic-2026) ----------
+   Además de escribir, se elige el grupo del aparato y salen sus elementos en el orden del Código (FIG o USAG según el
+   nivel), con filtro por valor (A, B, C…). Son los mismos elementos que puede encontrar la búsqueda para ese nivel.
+   Al tocar uno se agrega igual que desde la búsqueda. */
+const PG={modo:'',ap:null,g:null,l:null};
+try{PG.modo=localStorage.getItem('editor_agregar_modo')==='g'?'g':'';}catch(e){}
+function pgNum(k){return String(el(k)?.n||'').split('.').map(Number);}
+function pgLista(a,ap){const m=new Map();
+  for(const k of keysAp(a,ap)){const e=el(k);if(!e)continue;const g=String(e.g??pgNum(k)[0]??'');if(!m.has(g))m.set(g,[]);m.get(g).push(k);}
+  const ord=(x,y)=>{const p=pgNum(x),q=pgNum(y);for(let i=0;i<Math.max(p.length,q.length);i++){const d=(p[i]||0)-(q[i]||0);if(d)return d;}return 0;};
+  return [...m.entries()].sort((x,y)=>+x[0]-+y[0]).map(([g,ks])=>({g,ks:ks.sort(ord),dmt:ks.every(k=>el(k).dmt)}));}
+const pgLetra=k=>{const e=el(k);return e.ap==='SALTO'||e.sys==='V'?'':(e.l||'');};
+function pgHTML(a){
+  const L=pgLista(a,ui.ap);
+  if(!L.length)return'<p class="pg-ayuda">No hay elementos del Código para este aparato y nivel.</p>';
+  const g=PG.ap===ui.ap&&L.some(x=>x.g===PG.g)?PG.g:null;
+  let h='<div class="pg-chips" role="group" aria-label="Grupo del Código">'+L.map(x=>`<button type="button" class="pg-chip${x.g===g?' on':''}" data-act="pggrupo" data-v="${esc(x.g)}">Grupo ${esc(x.g)}${x.dmt?' · salidas':''} <small>${x.ks.length}</small></button>`).join('')+'</div>';
+  if(!g)return h+'<p class="pg-ayuda">Elige un grupo para ver sus elementos en el orden del Código.</p>';
+  const G=L.find(x=>x.g===g), orden=Object.keys(LV);
+  const letras=[...new Set(G.ks.map(pgLetra).filter(Boolean))].sort((x,y)=>orden.indexOf(x)-orden.indexOf(y));
+  const l=letras.includes(PG.l)?PG.l:null;
+  if(letras.length>1)h+='<div class="pg-chips pg-letras" role="group" aria-label="Valor"><button type="button" class="pg-chip'+(l?'':' on')+'" data-act="pgletra" data-v="">Todos</button>'+letras.map(x=>`<button type="button" class="pg-chip${x===l?' on':''}" data-act="pgletra" data-v="${esc(x)}">${esc(x)} <small>${(LV[x]||0).toFixed(1)}</small></button>`).join('')+'</div>';
+  const ks=l?G.ks.filter(k=>pgLetra(k)===l):G.ks;
+  h+='<div class="pg-lista">'+ks.map(k=>{const e=el(k);let sub='',lt='';
+    if(e.sys==='V'){const x=usSalto(a.nivel,e.n)||{};sub=x.nombre_en||'';lt=f2(x.valor||0);}
+    else{sub=(e.d||e.en).split('\n').join(' · ');lt=e.ap==='SALTO'?(e.v||0).toFixed(2):(e.l||'');}
+    return`<button type="button" class="sugi" data-act="pick" data-v="${esc(k)}"><span class="code">${e.sys==='U'||e.sys==='V'?'USAG ':''}${esc(e.n)}</span><span class="lt">${esc(lt)}</span> ${esc(e.nom||'')}<small>${esc(sub.length>160?sub.slice(0,160)+'…':sub)}</small></button>`;}).join('')+'</div>';
+  return h;
+}
+function pgTabs(){return `<div class="pg-tabs" role="tablist"><button type="button" role="tab" aria-selected="${PG.modo!=='g'}" class="${PG.modo!=='g'?'on':''}" data-act="pgmodo" data-v="">🔎 Buscar</button><button type="button" role="tab" aria-selected="${PG.modo==='g'}" class="${PG.modo==='g'?'on':''}" data-act="pgmodo" data-v="g">📚 Por grupo</button></div>`;}
+function pgClic(act,b){
+  if(act==='pgmodo'){PG.modo=b.dataset.v==='g'?'g':'';try{localStorage.setItem('editor_agregar_modo',PG.modo);}catch(e){}ui.q='';ui.replace=-1;render();return true;}
+  if(act==='pggrupo'){const v=b.dataset.v;PG.g=PG.ap===ui.ap&&PG.g===v?null:v;PG.ap=ui.ap;PG.l=null;render();return true;}
+  if(act==='pgletra'){PG.l=b.dataset.v||null;render();return true;}
+  return false;
+}
+
 /* ---------- eventos ---------- */
 function A(){return S.atletas[ui.atleta];}
 function rowsAp(){const a=A();return a.r[ui.ap]||(a.r[ui.ap]=[]);}
@@ -1166,6 +1203,7 @@ function addRow(k,free){const rows=rowsAp(),q0=ui.q.trim(),q=k&&/^[\d.\s]+$/.tes
 root.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,i=+b.dataset.i;
   if(b.tagName==='A')e.preventDefault();
+  if(act.startsWith('pg')&&pgClic(act,b))return;
   if(act==='open'){ui.atleta=b.dataset.v;ui.view='athlete';ui.ap='BARRAS';ui.open=-1;ui.q='';ui.del=-1;ui.delA=null;return render();}
   if(act==='list'||act==='libres'){ui.view='list';ui.delA=null;return render();}
   if(act==='menu'){ui.view='menu';return render();}
